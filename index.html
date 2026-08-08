@@ -247,9 +247,31 @@
             canvas { filter: invert(1); max-width: 100% !important; }
             ::-webkit-scrollbar { display: none; }
         }
+
+        /* PANTALLA DE LOGIN RESTRINGIDO */
+        #login-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: var(--bg-dark); z-index: 9999; display: flex; justify-content: center; align-items: center; flex-direction: column; backdrop-filter: blur(10px); }
+        .login-box { background: rgba(0, 18, 51, 0.9); padding: 40px; border-radius: 12px; border: 1px solid var(--accent-cyan); box-shadow: 0 10px 40px rgba(0, 242, 254, 0.2); text-align: center; width: 90%; max-width: 350px; }
+        .login-box h2 { margin-top: 0; color: var(--text-main); letter-spacing: 1px; }
+        .login-box p { color: var(--text-muted); font-size: 0.85rem; margin-bottom: 25px; }
+        .login-input { width: 100%; padding: 12px; margin-bottom: 15px; border: 1px solid var(--panel-border); border-radius: 6px; background: rgba(0,0,0,0.5); color: white; text-align: center; font-size: 1.2rem; letter-spacing: 3px; outline: none; box-sizing: border-box; text-transform: uppercase; }
+        .login-input:focus { border-color: var(--accent-cyan); box-shadow: 0 0 10px rgba(0, 242, 254, 0.3); }
+        .login-btn { width: 100%; padding: 12px; background: var(--accent-cyan); color: var(--bg-dark); border: none; border-radius: 6px; font-weight: 900; font-size: 1rem; cursor: pointer; transition: 0.3s; text-transform: uppercase; }
+        .login-btn:hover { box-shadow: 0 0 15px var(--accent-cyan); background: #fff; }
+        .login-error { color: var(--accent-pink); font-size: 0.8rem; margin-top: 15px; display: none; font-weight: bold; }
     </style>
 </head>
 <body>
+
+<!-- PANTALLA DE SEGURIDAD (CANDADO) -->
+<div id="login-overlay">
+    <div class="login-box">
+        <h2>🔒 Acceso Restringido</h2>
+        <p>Sistema Corporativo Leanvalv OMS<br><small>Ingresa tu clave de acceso autorizada.</small></p>
+        <input type="password" id="login-pin" class="login-input" placeholder="CÓDIGO" autocomplete="off" onkeypress="if(event.key === 'Enter') verificarAcceso()">
+        <button class="login-btn" onclick="verificarAcceso()">Desbloquear</button>
+        <div id="login-error" class="login-error">Código incorrecto o licencia inactiva.</div>
+    </div>
+</div>
 
 <div id="wrapper">
     <div class="top-fixed-section">
@@ -258,20 +280,23 @@
                 <h1 id="plant-title">Centro de Mando Operacional</h1>
                 <p id="plant-subtitle">Gestión de Taller y Control de Activos</p>
                 <div class="brand-badge" id="plant-brand">POWERED BY LEANVALV</div>
+                <div class="brand-badge" id="user-role-badge" style="margin-left: 5px; background: var(--accent-purple);">👑 ADMIN</div>
             </div>
             <div class="header-controls">
                 <div class="btn-group">
                     <select id="filtroServicio" class="btn-refresh" style="background: rgba(0,0,0,0.5); outline: none; padding: 2px 6px;" onchange="cambiarProyecto()" aria-label="Seleccionar planta">
                         <option value="NVA_ALDEA">Cargando plantas...</option>
                     </select>
-                    <button type="button" class="btn-refresh" onclick="abrirDialogoPlanta(false)">➕ Nueva planta</button>
-                    <button type="button" class="btn-refresh" onclick="abrirDialogoPlanta(true)" style="border-color:var(--accent-purple);color:var(--accent-purple);">🧩 Plantilla</button>
-                    <button type="button" class="btn-refresh" onclick="abrirDialogoCondicion()" style="border-color:var(--accent-orange);color:var(--accent-orange);">📡 Registrar condición</button>
+                    <!-- Agregamos IDs a los botones para poder ocultarlos a los clientes -->
+                    <button id="btn-nueva-planta" type="button" class="btn-refresh" onclick="abrirDialogoPlanta(false)">➕ Nueva planta</button>
+                    <button id="btn-plantilla" type="button" class="btn-refresh" onclick="abrirDialogoPlanta(true)" style="border-color:var(--accent-purple);color:var(--accent-purple);">🧩 Plantilla</button>
+                    <button id="btn-registrar-cond" type="button" class="btn-refresh" onclick="abrirDialogoCondicion()" style="border-color:var(--accent-orange);color:var(--accent-orange);">📡 Registrar condición</button>
                     
                     <button type="button" class="btn-print" onclick="window.print()">🖨️ Imprimir</button>
                     <button type="button" class="btn-tv" onclick="toggleModoTV()" id="btn-tv" aria-pressed="false">📺 Modo TV: OFF</button>
                     <button type="button" class="btn-fullscreen" onclick="toggleFullScreen()" id="btn-fs">🔲 Pantalla Completa</button>
-                    <button type="button" class="btn-refresh" onclick="forzarActualizacionYLimpiar()" style="border-color: var(--accent-green); color: var(--accent-green);">🔄 Forzar Actualización</button>
+                    <button id="btn-forzar-sync" type="button" class="btn-refresh" onclick="forzarActualizacionYLimpiar()" style="border-color: var(--accent-green); color: var(--accent-green);">🔄 Forzar Actualización</button>
+                    <button type="button" class="btn-print" onclick="cerrarSesion()" style="border-color: var(--accent-pink); color: var(--accent-pink);">🚪 Salir</button>
                 </div>
                 <div class="timestamp" id="txt-timestamp">
                     <span class="sync-dot"></span> Cargando interfaz...
@@ -346,7 +371,6 @@
         </div>
     </div>
 
-
     <section class="strategy-shell" aria-labelledby="strategy-title">
         <div class="strategy-header">
             <div>
@@ -418,7 +442,7 @@
             </div>
             <!-- BOTÓN DE CORREO ACTUALIZADO -->
             <div style="text-align: right; margin-top: 5px;">
-                <button class="btn-refresh" onclick="enviarReporteEmail()" style="border-color: var(--accent-cyan); color: var(--accent-cyan);">📧 Enviar Reporte Dinámico</button>
+                <button id="btn-enviar-reporte" class="btn-refresh" onclick="enviarReporteEmail()" style="border-color: var(--accent-cyan); color: var(--accent-cyan);">📧 Enviar Reporte Dinámico</button>
             </div>
         </div>
     </div>
@@ -560,6 +584,68 @@
 
 <script>
         "use strict";
+
+        // --- SISTEMA DE SEGURIDAD Y ROLES ---
+        const CODIGO_ADMIN = "LEANVALV26"; 
+        const CODIGO_CLIENTE = "CLIENTE26";
+
+        function verificarAcceso() {
+            const input = document.getElementById('login-pin').value.toUpperCase();
+            const btn = document.querySelector('.login-btn');
+            
+            if (input === CODIGO_ADMIN || input === CODIGO_CLIENTE) {
+                btn.innerHTML = "Verificando...";
+                setTimeout(() => {
+                    localStorage.setItem('leanvalv_acceso', 'concedido');
+                    localStorage.setItem('leanvalv_rol', input === CODIGO_ADMIN ? 'admin' : 'cliente');
+                    document.getElementById('login-overlay').style.display = 'none';
+                    aplicarPermisosRol();
+                    obtenerDatosEnVivo();
+                }, 800);
+            } else {
+                document.getElementById('login-error').style.display = 'block';
+                document.getElementById('login-pin').value = '';
+            }
+        }
+
+        function aplicarPermisosRol() {
+            const rol = localStorage.getItem('leanvalv_rol');
+            const esCliente = (rol === 'cliente');
+            
+            // Elementos a ocultar para clientes
+            const elementosBloqueados = [
+                'btn-nueva-planta', 
+                'btn-plantilla', 
+                'btn-registrar-cond', 
+                'btn-forzar-sync',
+                'btn-enviar-reporte'
+            ];
+
+            elementosBloqueados.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.style.display = esCliente ? 'none' : 'inline-block';
+            });
+
+            // Etiqueta visual de rol
+            const badge = document.getElementById('user-role-badge');
+            if (badge) {
+                if (esCliente) {
+                    badge.innerHTML = '👤 VISTA CLIENTE';
+                    badge.style.background = 'var(--accent-orange)';
+                    badge.style.color = '#000';
+                } else {
+                    badge.innerHTML = '👑 ADMIN';
+                    badge.style.background = 'var(--accent-purple)';
+                    badge.style.color = '#fff';
+                }
+            }
+        }
+
+        function cerrarSesion() {
+            localStorage.removeItem('leanvalv_acceso');
+            localStorage.removeItem('leanvalv_rol');
+            location.reload();
+        }
 
         const CONFIG = Object.freeze({
             apiUrl: "https://script.google.com/macros/s/AKfycbzskG4Ex5frZXYJ2kGGyt7qkhHj0-SDvg0KCGJXsfSqEY_rZ9cJxPWmEVy2J_pdbrQg/exec?token=Leanvalv_Admin_Master_2026",
@@ -1110,7 +1196,13 @@
             $('condition-form').addEventListener('submit', guardarLecturaCondicion);
             cargarCachePlantaActiva();
             actualizarAnaliticaEstrategica();
-            obtenerDatosEnVivo();
+            
+            // VERIFICACIÓN DE SEGURIDAD ANTES DE CARGAR DATOS
+            if (localStorage.getItem('leanvalv_acceso') === 'concedido') {
+                document.getElementById('login-overlay').style.display = 'none';
+                aplicarPermisosRol();
+                obtenerDatosEnVivo();
+            }
         });
 
         window.addEventListener('beforeunload', limpiarRecursos);
